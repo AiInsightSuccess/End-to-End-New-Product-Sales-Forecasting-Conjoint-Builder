@@ -1,16 +1,16 @@
-# End-to-End New Product Development: Conjoint Experiment Builder
+# End-to-End New Product Sales Forecasting: Conjoint Builder
 
-**[Open the app](https://aiinsightsuccess.github.io/End-to-End-New-Product-Development-Conjoint-Experiment-Builder/)** ·
-[See example results](https://aiinsightsuccess.github.io/End-to-End-New-Product-Development-Conjoint-Experiment-Builder/#example) ·
-[Try the example questionnaire](https://aiinsightsuccess.github.io/End-to-End-New-Product-Development-Conjoint-Experiment-Builder/survey.html?e=example)
+**[Open the app](https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/)** ·
+[See example results and forecast](https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/#example) ·
+[Try the example questionnaire](https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/survey.html?e=example)
 
-A free web app from [AI Insights for Success](https://www.aiinsightsuccess.com/solutions/new-product-development) for running a
-choice-based conjoint study from start to finish in a browser, with nothing to
-install.
+A free web app from [AI Insights for Success](https://www.aiinsightsuccess.com/solutions/new-product-sales-forecasting) for forecasting demand
+for a new product before launch, from start to finish in a browser, with
+nothing to install.
 
 | Respondents see | You get |
 |---|---|
-| ![Questionnaire](docs/questionnaire.png) | ![Results](docs/results.png) |
+| ![Questionnaire](docs/questionnaire.png) | ![Forecast](docs/forecast.png) |
 
 ## What it does
 
@@ -20,52 +20,52 @@ install.
 4. **Share** one questionnaire link with respondents. Questions and choices
    can be shown in a different random order to each person.
 5. **See the results**: the most preferred combination, which features matter
-   and by how much, what each level is worth, and the top combinations.
-   Download the responses, every output file, the charts as images, or print
-   the page as a PDF.
+   and by how much, and what each level is worth.
+6. **Forecast** the purchase probability of the product versions you are
+   considering, including values between the tested levels.
 
-The design and the analysis run in the browser; only the questionnaire and the
-collected answers are stored in a database.
+Download the responses, every output file, the charts as images, or print the
+page as a PDF. The design, the analysis and the forecast run in the browser;
+only the questionnaire and the collected answers are stored in a database.
 
 Related projects:
 
 - Python notebook version of the same method:
-  [New-Product-Development-Conjoint-Analysis](https://github.com/AiInsightSuccess/New-Product-Development-Conjoint-Analysis)
-- Sales forecasting builder (adds purchase-probability forecasts for product
-  scenarios): [app](https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/) · [code](https://github.com/AiInsightSuccess/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder)
+  [New-Product-Sales-Forecasting-Conjoint-Analysis](https://github.com/AiInsightSuccess/New-Product-Sales-Forecasting-Conjoint-Analysis)
+- New product development builder: [app](https://aiinsightsuccess.github.io/End-to-End-New-Product-Development-Conjoint-Experiment-Builder/) · [code](https://github.com/AiInsightSuccess/End-to-End-New-Product-Development-Conjoint-Experiment-Builder)
 
 ## Try it locally
 
 Download this repository and open `index.html`. **See the example results**
-shows a finished study straight away; **Use the sample healthcare example**
-walks you through building one. Without a database the app runs in demo mode:
-every step works, but questionnaire links only open in your own browser.
+shows a finished smartphone study straight away, forecast included; **Use the
+sample smartphone example** walks you through building one. Without a database
+the app runs in demo mode: every step works, but questionnaire links only open
+in your own browser.
 
-To check the analysis against the notebook: in step 3 choose **Use an existing
+To check the numbers against the notebook: in step 3 choose **Use an existing
 design file instead** and pick `sample-data/fractional_factorial_design.csv`,
-then in step 5 upload `sample-data/Survey_response.csv`. The numbers match
-`sample-data/outputs/`.
+in step 5 upload `sample-data/Survey_response.csv`, and in step 6 upload
+`sample-data/Forecasting_Model_Spec.csv`.
 
 ## Put it online
 
-See [SETUP.md](SETUP.md): a Supabase project for the responses, GitHub Pages
-for hosting, and a link on your website.
+See [SETUP.md](SETUP.md): a Supabase project for the responses (it can be the
+same one the New Product Development builder uses), GitHub Pages for hosting,
+and a link on your website.
 
 ## What is in this repository
 
 | Path | What it is |
 |---|---|
-| `index.html`, `assets/app.js` | The five-step app for the person running the study |
+| `index.html`, `assets/app.js` | The six-step app for the person running the study |
 | `survey.html`, `assets/cbc-survey.js` | The questionnaire respondents see |
-| `assets/cbc-engine.js` | Design and analysis engine (a JavaScript port of the notebook's Python) |
+| `assets/cbc-engine.js` | Design, analysis and forecast engine (a JavaScript port of the notebook's Python) |
 | `assets/cbc-store.js` | Saves experiments and responses (Supabase, or the browser in demo mode) |
 | `assets/config.js` | The connection settings |
-| `assets/sample-example.js` | The built-in live example (generated by `scripts/build-sample.js`) |
+| `assets/sample-forecast.js` | The built-in live example (generated by `scripts/build-sample.js`) |
 | `supabase/schema.sql` | Database tables and functions |
 | `scripts/keepalive.js`, `.github/workflows/keepalive.yml` | Daily ping that keeps a free Supabase project awake |
-| `scripts/make-example-data.js` | Creates the simulated responses behind the live example |
-| `sample-data/` | The notebook's sample inputs, responses and outputs, used by the tests |
-| `sample-data/example/` | Simulated responses with realistic preferences, used by the live example |
+| `sample-data/` | Smartphone sample inputs, responses, scenarios, and the notebook's outputs used by the tests |
 | `tests/engine.test.js` | Checks the engine against the notebook's outputs |
 
 ## Method
@@ -84,6 +84,13 @@ From the fitted model the app also reports:
   effect of one unit of price, using a straight-line fit across the prices
   tested. Amounts beyond the tested price range are flagged as extrapolations.
 
+The forecast step scores any product scenario with the same model. A number
+between two tested levels is interpolated between their effects, a number
+outside the tested range uses the nearest tested level, and categories must be
+ones that were tested. The result is a stated-preference purchase probability,
+not a sales volume: turning it into unit sales needs assumptions about market
+size, awareness and availability.
+
 ## Tests
 
 ```bash
@@ -98,4 +105,4 @@ See [CITATION.cff](CITATION.cff), or use **Cite this repository** on GitHub.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). All sample and example data is synthetic.
+MIT. See [LICENSE](LICENSE). The sample data is synthetic.

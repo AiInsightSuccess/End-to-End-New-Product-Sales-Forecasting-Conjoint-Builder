@@ -1,24 +1,44 @@
 # Setup
 
-How to put the Conjoint Experiment Builder online so that anyone can create an
-experiment, share its questionnaire link, collect responses and download them.
+How to put the Sales Forecasting Builder online so that anyone can create an
+experiment, share its questionnaire link, collect responses, download them and
+forecast product scenarios.
 
-Live copy: https://aiinsightsuccess.github.io/End-to-End-New-Product-Development-Conjoint-Experiment-Builder/
+Live copy: https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/
 
-The Sales Forecasting builder can share the same Supabase project: put the
-same two values in its `assets/config.js` and do not run the SQL again.
+If the New Product Development builder is already online, most of this is
+done: the two apps can share one Supabase project. Skip to "Already running
+the New Product Development builder?" below.
 
 ## Try it first (no setup)
 
 Open `index.html` in a browser. With `assets/config.js` left empty the app
 runs in **demo mode**: every step works, but experiments and responses are kept
 in that browser only, so a questionnaire link will not open for anyone else.
-Click **Use the sample healthcare example** to walk through it.
+Click **Use the sample smartphone example** to walk through it.
 
 To see results with the sample data: in step 3 choose **Use an existing design
 file instead** and pick `sample-data/fractional_factorial_design.csv`, then in
-step 5 upload `sample-data/Survey_response.csv`. The numbers match
+step 5 upload `sample-data/Survey_response.csv` and in step 6 upload
+`sample-data/Forecasting_Model_Spec.csv`. The numbers match
 `sample-data/outputs/`.
+
+## Already running the New Product Development builder?
+
+Then the database exists and has the right tables. For this app you only need
+to:
+
+1. Copy the same `supabaseUrl` and `supabaseKey` from that app's
+   `assets/config.js` into this repository's `assets/config.js`. Do not run
+   `supabase/schema.sql` again.
+2. Create this repository on GitHub, upload the files, and turn on GitHub
+   Pages (section 2 below).
+3. Add the links to the Wix Sales Forecasting page (section 3 below).
+
+Experiments from the two apps sit side by side in the same tables and never
+mix: each one is only reachable through its own links. The other
+repository's daily keep-alive job already keeps the shared database awake, so
+the copy of that job in this repository is optional.
 
 ## Going live
 
@@ -35,7 +55,6 @@ the AI Insights for Success website.
 
    ```js
    window.CBC_CONFIG = {
-     // The project address only. The app accepts it with or without "/rest/v1" on the end.
      supabaseUrl: "https://YOUR-PROJECT.supabase.co",
      supabaseKey: "sb_publishable_...",
    };
@@ -88,22 +107,24 @@ Shared questionnaire links then carry your own name.
 
 ### 3. The Wix page
 
-Recommended: add a button on the New Product Development page ("Launch the
-experiment builder") that links to the address from the step above. The app
+Recommended: add a button on the New Product Sales Forecasting page ("Launch
+the forecasting builder") that links to the address from the step above. The app
 then opens full-screen, works on phones, and downloads are never blocked.
 
 Two more links are useful for showing visitors what the tool does before they
 start. Both use built-in synthetic data, save nothing, and work even without
-the database:
+the database (replace `<app address>` with your GitHub Pages address, ending
+in `/`):
 
-| Link | What it shows |
+| Button | Link |
 |---|---|
-| `<app address>/#example` | Finished results for the healthcare example (200 simulated respondents) |
-| `<app address>/survey.html?e=example` | The example questionnaire, exactly as a respondent sees it |
+| Launch the forecasting builder | `<app address>` |
+| See example results and forecast | `<app address>#example` |
+| Try the example questionnaire | `<app address>survey.html?e=example` |
 
 To show the app inside the Wix page instead:
 
-1. In the Wix editor open the New Product Development page.
+1. In the Wix editor open the New Product Sales Forecasting page.
 2. **Add Elements -> Embed Code -> Popular Embeds -> Embed a site**
    (in Wix Studio: **Embed & Social**).
 3. Enter the app's address.
@@ -166,8 +187,16 @@ questions, and the choices inside each question, in their own order. Answers
 are always saved against the original question and `run_id`, so the order shown
 never changes the data.
 
+The forecast step uses the fitted model to predict the purchase probability
+of any product scenario you type in or upload as a
+`Forecasting_Model_Spec.csv` (one row per scenario, one column per feature,
+optional `Scenario` name column). Numbers between tested levels are
+interpolated, numbers outside the tested range use the nearest tested level,
+and categories must be ones that were tested.
+
 Results are held back until there are at least 10 respondents, or two more
-than the number of model terms if that is larger (15 for the sample design).
+than the number of model terms if that is larger (22 for the smartphone
+sample).
 Below that the clustered standard errors are not meaningful. Responses can be
 downloaded from the first one.
 

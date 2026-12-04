@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="orange">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Conjoint Experiment Builder | AI Insights for Success</title>
-  <meta name="description" content="Design a choice-based conjoint experiment, share the questionnaire link, and see which product features customers value most.">
+  <title>Sales Forecasting Builder | AI Insights for Success</title>
+  <meta name="description" content="Forecast demand for a new product before launch: run a choice-based conjoint study and predict purchase probability for your own product scenarios.">
   <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
@@ -13,7 +13,7 @@
       <div class="row spread">
         <div>
           <div class="eyebrow">AI Insights for Success</div>
-          <h1>New Product Development: Conjoint Experiment Builder</h1>
+          <h1>New Product Sales Forecasting: Conjoint Experiment Builder</h1>
         </div>
         <div class="row">
           <a class="btn small hidden" id="open-tab" target="_blank" rel="noopener">Open in a new tab</a>
@@ -21,8 +21,8 @@
         </div>
       </div>
       <p class="muted" style="margin-top:6px">
-        Upload your product features, get a ready-made experiment, share one link with respondents,
-        and see which feature levels they value most.
+        Upload your product features, share one questionnaire link with respondents, then predict
+        how likely customers are to buy the product versions you are considering.
       </p>
       <div id="mode-banner" style="margin-top:12px"></div>
     </header>
@@ -33,7 +33,7 @@
 
     <p class="small muted" style="margin-top:18px">
       Free and open source (MIT). Prefer Python?
-      <a href="https://github.com/AiInsightSuccess/New-Product-Development-Conjoint-Analysis" target="_blank" rel="noopener">Get the notebook version on GitHub</a>.
+      <a href="https://github.com/AiInsightSuccess/New-Product-Sales-Forecasting-Conjoint-Analysis" target="_blank" rel="noopener">Get the notebook version on GitHub</a>.
       The design and the analysis run in your browser.
       <a id="privacy-link" class="hidden" target="_blank" rel="noopener">Privacy Policy</a>
     </p>
@@ -45,7 +45,17 @@
   <script src="assets/cbc-engine.js"></script>
   <script src="assets/cbc-store.js"></script>
   <script src="assets/cbc-survey.js"></script>
-  <script src="assets/sample-example.js"></script>
+  <script src="assets/sample-forecast.js"></script>
+  <script>
+    window.CBC_APP = {
+      storage: "cbc.forecast",
+      sample: "forecast",
+      theme: "orange",
+      forecast: true,
+      zipName: "sales_forecasting_results.zip",
+      resultsIntro: "Which features and levels drive choice. Continue to the next step to predict purchase probability for your own product scenarios."
+    };
+  </script>
   <script src="assets/app.js"></script>
 </body>
 </html>

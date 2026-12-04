@@ -1,7 +1,8 @@
 ﻿Features,Features_Type,Level Number,Minimum,Maximum
-Monthly_membership_fee_$,Continuous,4,50,200
-Time_to_next_available_appointment_days,Discrete,3,3,14
-Out-of-pocket_cost_per_visit_$,Continuous,3,25,150
-Care_coordination_&_follow-up,Categorical,3,,
-Visit_access_options,Categorical,3,,
-Care_Provider_Facility,Categorical,2,,
+Brand,Categorical,5,,
+Price_$,Continuous,4,300,1300
+Screen_Size_inch,Discrete,4,5,7
+Camera_Pixel_MP,Continuous,4,20,200
+Storage_GB,Discrete,4,128,1024
+Folding,Categorical,2,,
+Battery life_Up_to_Days,Continuous,3,1,5

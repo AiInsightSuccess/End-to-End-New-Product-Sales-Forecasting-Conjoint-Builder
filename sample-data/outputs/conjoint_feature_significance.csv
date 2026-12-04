@@ -1,7 +1,8 @@
 feature,reference_level,degrees_of_freedom,wald_chi_square,p_value,significant
-Time_to_next_available_appointment_days,3,2,8.067217092863821,0.01771030604482397,True
-Monthly_membership_fee_$,50,3,5.875924470480693,0.11780530642561178,False
-Out-of-pocket_cost_per_visit_$,25,2,3.7261666559251347,0.15519337981677275,False
-Care_coordination_&_follow-up,No portal follow-up,2,3.443547640934686,0.1787487982571857,False
-Visit_access_options,Weekday daytime only,2,1.9470337932640467,0.3777521838535794,False
-Care_Provider_Facility,Hospital,1,0.17201322558261034,0.6783287534431226,False
+Brand,Apple,4,1454.1528959760653,0.0,True
+Price_$,300,3,83.67274508124962,5.0006531016788055e-18,True
+Screen_Size_inch,5,3,38.45238872296249,2.2670186173484177e-08,True
+Camera_Pixel_MP,20,3,35.336358227563686,1.034343574430638e-07,True
+Storage_GB,128,3,29.552298953379427,1.7141506886027528e-06,True
+Battery life_Up_to_Days,1,2,23.564241496385897,7.639940458601738e-06,True
+Folding,Yes,1,7.491864320278615,0.0061978357239785625,True

@@ -1,5 +1,6 @@
-﻿Monthly_membership_fee_$,Time_to_next_available_appointment_days,Out-of-pocket_cost_per_visit_$,Care_coordination_&_follow-up,Visit_access_options,Care_Provider_Facility
-200,3,25,No portal follow-up,Weekday daytime only,Hospital
-130,7,75,Portal for results and refills,Evening appointments available,Local clinic
-80,14,150,Care team follows up within 48 hours and coordinates referrals,Evening + weekend + telehealth available,
-50,,,,,
+﻿Brand,Price_$,Screen_Size_inch,Camera_Pixel_MP,Storage_GB,Folding,Battery life_Up_to_Days
+Apple,1300,7,200,1024,Yes,5
+Samsung,1000,6.5,48,512,No,3
+Google,750,6.1,35,256,,1
+Nothing,300,5,20,128,,
+Others,,,,,,

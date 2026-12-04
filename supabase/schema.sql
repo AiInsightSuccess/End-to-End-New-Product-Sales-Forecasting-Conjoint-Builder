@@ -1,5 +1,5 @@
--- Storage for the Conjoint Experiment Builder (index.html and survey.html).
--- The same tables also serve the Sales Forecasting builder, so one
+-- Storage for the Sales Forecasting Builder (index.html and survey.html).
+-- The same tables also serve the New Product Development builder, so one
 -- Supabase project can back both apps. If you already ran this file there,
 -- you do not need to run it again.
 --

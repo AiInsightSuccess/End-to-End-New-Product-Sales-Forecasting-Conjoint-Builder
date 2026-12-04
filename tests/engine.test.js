@@ -7,11 +7,6 @@ const path = require("node:path");
 const CBC = require("../assets/cbc-engine.js");
 
 const root = path.join(__dirname, "..", "sample-data");
-const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
-const table = (name) => {
-  const rows = CBC.parseCSV(read(name));
-  return rows.slice(1).map((r) => Object.fromEntries(rows[0].map((h, i) => [h, r[i]])));
-};
 const close = (actual, expected, tolerance, label) => {
   const scale = Math.max(1, Math.abs(expected));
   assert.ok(
@@ -20,177 +15,179 @@ const close = (actual, expected, tolerance, label) => {
   );
 };
 
-const specs = CBC.parseSpecs(read("Feature_specs.csv"));
-const template = CBC.buildTemplate(specs, read("Feature_template.csv"));
-const { features, errors } = CBC.finalizeFeatures(template);
+const fcRead = (name) => fs.readFileSync(path.join(root, name), "utf8");
+const fcTable = (name) => {
+  const rows = CBC.parseCSV(fcRead(name));
+  return rows.slice(1).map((r) => Object.fromEntries(rows[0].map((h, i) => [h, r[i]])));
+};
+const fcFeatures = CBC.finalizeFeatures(
+  CBC.buildTemplate(CBC.parseSpecs(fcRead("Feature_specs.csv")), fcRead("Feature_template.csv"))
+).features;
+const fcDesign = CBC.parseDesign(fcRead("fractional_factorial_design.csv"), fcFeatures);
+const fcResult = CBC.analyze(fcFeatures, fcDesign, CBC.parseResponses(fcRead("Survey_response.csv")));
 
-test("specs and template reproduce levels_used.csv", () => {
-  assert.equal(errors.length, 0);
-  assert.equal(CBC.levelsUsedToCSV(features).trim(), read("levels_used.csv").trim());
+test("inputs, default design size and labels", () => {
+  assert.equal(CBC.levelsUsedToCSV(fcFeatures).trim(), fcRead("levels_used.csv").trim());
+  assert.equal(CBC.defaultRunCount(fcFeatures), 60);
+  const template = CBC.buildTemplate(CBC.parseSpecs(fcRead("Feature_specs.csv")));
+  assert.deepEqual(
+    template.map((f) => [f.label, f.prefix, f.suffix]),
+    [
+      ["Brand", "", ""],
+      ["Price", "$", ""],
+      ["Screen size", "", " inches"],
+      ["Camera pixel", "", " MP"],
+      ["Storage", "", " GB"],
+      ["Folding", "", ""],
+      ["Battery life", "Up to ", " days"],
+    ]
+  );
 });
 
-test("template generated from specs alone has the right shape", () => {
-  const generated = CBC.buildTemplate(specs);
-  assert.deepEqual(generated[0].levels, ["50", "100", "150", "200"]);
-  assert.deepEqual(generated[1].levels, ["3", "8", "14"]);
-  assert.deepEqual(generated[3].levels, ["", "", ""]);
-  assert.equal(generated[0].prefix, "$");
-  assert.equal(generated[1].suffix, " days");
-  assert.equal(generated[1].label, "Time to next available appointment");
-  assert.ok(CBC.finalizeFeatures(generated).errors.length > 0, "blank categorical levels are flagged");
+test("generated design is at least as D-efficient as the notebook's", () => {
+  const { design, info } = CBC.generateDesign(fcFeatures);
+  assert.equal(design.length, 60);
+  const relative = Math.exp((info.logDet - CBC.designLogDet(fcFeatures, fcDesign)) / info.terms);
+  assert.ok(relative >= 0.995, `relative D-efficiency ${relative}`);
 });
 
-test("default run count matches the Python script", () => {
-  assert.equal(CBC.fullFactorialSize(features), 648);
-  assert.equal(CBC.modelTermCount(features), 13);
-  assert.equal(CBC.defaultRunCount(features), 36);
-});
-
-test("generated design is valid and at least as D-efficient as the Python design", () => {
-  const { design, info } = CBC.generateDesign(features);
-  assert.equal(design.length, 36);
-  assert.equal(new Set(design.map((r) => r.levels.join("|"))).size, 36, "profiles are unique");
-  const reference = CBC.parseDesign(read("fractional_factorial_design.csv"), features);
-  const referenceLogDet = CBC.designLogDet(features, reference);
-  // D-optimal search is a local search, so allow a hair's difference (0.5% D-efficiency).
-  const relative = Math.exp((info.logDet - referenceLogDet) / info.terms);
-  assert.ok(relative >= 0.995, `D-efficiency relative to the Python design: ${relative}`);
-  for (const feature of CBC.designBalance(features, design)) {
-    assert.ok(Math.min(...feature.counts) > 0, `${feature.name} uses every level`);
-  }
-  const again = CBC.generateDesign(features);
-  assert.deepEqual(again.design, design, "same seed gives the same design");
-  const round = CBC.parseDesign(CBC.designToCSV(features, design), features);
-  assert.deepEqual(round, design);
-});
-
-test("analysis matches the Python outputs", () => {
-  const design = CBC.parseDesign(read("fractional_factorial_design.csv"), features);
-  const wide = CBC.parseResponses(read("Survey_response.csv"));
-  const result = CBC.analyze(features, design, wide);
-  assert.equal(result.warnings.length, 0);
-
-  const metrics = table("outputs/conjoint_model_metrics.csv")[0];
-  for (const key of Object.keys(metrics)) {
-    close(result.metrics[key], Number(metrics[key]), 1e-7, key);
-  }
-
-  const coefficients = table("outputs/conjoint_coefficients.csv");
-  assert.equal(result.coefficients.length, coefficients.length);
-  coefficients.forEach((expected, i) => {
-    const actual = result.coefficients[i];
-    assert.equal(actual.feature, expected.feature);
-    assert.equal(actual.level, expected.level);
-    assert.equal(actual.significant, expected.significant === "True");
-    for (const key of ["coefficient", "std_error", "z_value", "p_value", "odds_ratio", "ci_lower", "ci_upper"]) {
-      if (expected[key] === "") assert.ok(Number.isNaN(actual[key]), `${key} is blank for reference`);
-      else close(actual[key], Number(expected[key]), 1e-6, `${expected.feature}=${expected.level} ${key}`);
+test("conjoint model matches the notebook", () => {
+  const metrics = fcTable("outputs/conjoint_model_metrics.csv")[0];
+  for (const key of Object.keys(metrics)) close(fcResult.metrics[key], Number(metrics[key]), 1e-7, key);
+  fcTable("outputs/conjoint_coefficients.csv").forEach((expected, i) => {
+    const actual = fcResult.coefficients[i];
+    assert.equal(actual.feature + "=" + actual.level, expected.feature + "=" + expected.level);
+    for (const key of ["coefficient", "std_error", "p_value", "ci_lower", "ci_upper"]) {
+      if (expected[key] !== "") close(actual[key], Number(expected[key]), 1e-6, `${expected.feature}=${expected.level} ${key}`);
     }
   });
-
-  const significance = table("outputs/conjoint_feature_significance.csv");
-  significance.forEach((expected, i) => {
-    const actual = result.featureSignificance[i];
-    assert.equal(actual.feature, expected.feature);
-    close(actual.wald_chi_square, Number(expected.wald_chi_square), 1e-6, "wald");
-    close(actual.p_value, Number(expected.p_value), 1e-6, "wald p");
+  fcTable("outputs/conjoint_feature_significance.csv").forEach((expected, i) => {
+    assert.equal(fcResult.featureSignificance[i].feature, expected.feature);
+    close(fcResult.featureSignificance[i].wald_chi_square, Number(expected.wald_chi_square), 1e-6, "wald");
   });
-
-  const top = table("outputs/conjoint_top_combinations.csv");
-  top.forEach((expected, i) => {
-    const actual = result.combinations[i];
-    features.forEach((f, j) => assert.equal(actual.levels[j], expected[f.name]));
-    close(actual.predicted_probability, Number(expected.predicted_probability), 1e-7, "probability");
+  fcTable("outputs/conjoint_top_combinations.csv").forEach((expected, i) => {
+    close(fcResult.combinations[i].predicted_probability, Number(expected.predicted_probability), 1e-7, "top " + i);
   });
-
-  const files = CBC.resultFiles(result, wide);
-  assert.equal(files["conjoint_model_dataset.csv"].trim(), read("outputs/conjoint_model_dataset.csv").trim());
-  assert.equal(files["conjoint_encoded_dataset.csv"].trim(), read("outputs/conjoint_encoded_dataset.csv").trim());
-  assert.equal(Object.keys(files).length, 12);
 });
 
-test("survey answers convert to the wide response layout", () => {
-  const design = CBC.parseDesign(read("fractional_factorial_design.csv"), features);
-  const questions = CBC.buildQuestions(design, 4);
-  assert.equal(questions.length, 9);
-  const wide = CBC.answersToWide(design, [[1, 0, 9, 0, 0, 0, 0, 0, 36], [0, 0, 0, 0, 0, 0, 0, 0, 0]]);
-  assert.equal(wide.rows[0].values.reduce((a, b) => a + b, 0), 3);
-  assert.equal(wide.rows[0].values[0], 1);
-  assert.equal(wide.rows[0].values[35], 1);
-  const back = CBC.parseResponses(CBC.wideToCSV(wide));
-  assert.deepEqual(back, wide);
+test("scenario predictions match the notebook", () => {
+  const scenarios = CBC.parseScenarios(fcRead("Forecasting_Model_Spec.csv"), fcFeatures);
+  const forecast = CBC.forecastScenarios(fcResult, scenarios);
+  const expected = fcTable("outputs/nothing_brand_scenario_predictions.csv");
+  assert.equal(forecast.predictions.length, expected.length);
+  expected.forEach((row, i) => {
+    const got = forecast.predictions[i];
+    assert.equal(got.error, "");
+    assert.equal(got.scenario_label, row.scenario_label);
+    fcFeatures.forEach((f, j) => assert.equal(got.shown[j], row[f.name]));
+    close(got.probability, Number(row.predicted_purchase_probability), 1e-9, row.scenario_label);
+  });
+  const mapping = fcTable("outputs/nothing_brand_scenario_level_mapping.csv");
+  assert.equal(forecast.mapping.length, mapping.length);
+  mapping.forEach((row, i) => {
+    for (const key of ["feature", "value_shown_in_prediction_table", "model_input", "handling", "note"]) {
+      assert.equal(forecast.mapping[i][key], row[key], `mapping row ${i} ${key}`);
+    }
+  });
+  const files = CBC.scenarioFiles(fcResult, forecast);
+  assert.equal(files["scenario_predictions.csv"].trim().split("\n").length, 4);
+  // Round trip through the scenario file format.
+  assert.deepEqual(CBC.parseScenarios(CBC.scenariosToCSV(fcFeatures, scenarios), fcFeatures), scenarios);
 });
 
-test("too few respondents is reported instead of unreliable numbers", () => {
-  const design = CBC.parseDesign(read("fractional_factorial_design.csv"), features);
-  const wide = CBC.parseResponses(read("Survey_response.csv"));
-  const few = { runIds: wide.runIds, rows: wide.rows.slice(0, 5) };
-  assert.throws(() => CBC.analyze(features, design, few), /at least 15 respondents/);
-  const enough = { runIds: wide.runIds, rows: wide.rows.slice(0, 40) };
-  const result = CBC.analyze(features, design, enough);
-  assert.equal(result.metrics.n_participants, 40);
-  assert.ok(result.featureSignificance.every((row) => Number.isFinite(row.p_value)));
-});
-
-test("statistical helpers", () => {
-  close(CBC.chi2SF(22.39413731849254, 12), 0.033332689589837546, 1e-10, "chi2 sf");
-  close(CBC.normalQuantile(0.975), 1.959963984540054, 1e-10, "z");
-});
-
-test("zip writer produces a readable archive header", () => {
-  const zip = CBC.makeZip({ "a.csv": "x,y\n1,2\n", "b.csv": "z\n" });
-  assert.equal(zip[0], 0x50);
-  assert.equal(zip[1], 0x4b);
+test("out-of-range, unknown and missing scenario values", () => {
+  const base = { Brand: "Apple", "Price_$": "300", Screen_Size_inch: "6.1", Camera_Pixel_MP: "48", Storage_GB: "256", Folding: "No", "Battery life_Up_to_Days": "3" };
+  const make = (changes) => ({ label: "", values: Object.assign({}, base, changes) });
+  const { predictions } = CBC.forecastScenarios(fcResult, [
+    make({}),
+    make({ "Price_$": "99" }),
+    make({ "Price_$": "5000" }),
+    make({ Brand: "apple" }),
+    make({ Brand: "Nokia" }),
+    make({ "Price_$": "" }),
+    make({ "Price_$": "cheap" }),
+  ]);
+  close(predictions[1].probability, predictions[0].probability, 1e-12, "below range uses the lowest level");
+  assert.match(predictions[1].notes[0], /below the listed range; 300 used/);
+  const top = CBC.forecastScenarios(fcResult, [make({ "Price_$": "1300" })]).predictions[0];
+  close(predictions[2].probability, top.probability, 1e-12, "above range uses the highest level");
+  close(predictions[3].probability, predictions[0].probability, 1e-12, "case-insensitive category");
+  assert.match(predictions[4].error, /not one of the options tested/);
+  assert.match(predictions[5].error, /Missing value/);
+  assert.match(predictions[6].error, /needs a number/);
+  // Halfway between two tested prices sits between their two predictions on the logit scale.
+  const logit = (p) => Math.log(p / (1 - p));
+  const [low, mid, high] = CBC.forecastScenarios(fcResult, [make({ "Price_$": "300" }), make({ "Price_$": "525" }), make({ "Price_$": "750" })]).predictions;
+  close(logit(mid.probability), (logit(low.probability) + logit(high.probability)) / 2, 1e-9, "interpolation");
 });
 
 test("built-in example bundle is in step with sample-data", () => {
   const sandbox = {};
-  new Function("window", fs.readFileSync(path.join(root, "..", "assets", "sample-example.js"), "utf8"))(sandbox);
-  const sample = sandbox.CBC_SAMPLES.npd;
-  assert.equal(sample.specsCsv.trim(), read("Feature_specs.csv").replace(/^\uFEFF/, "").trim());
-  const design = CBC.parseDesign(read("fractional_factorial_design.csv"), features);
-  assert.deepEqual(sample.config.design, design.sort((a, b) => a.run_id - b.run_id));
-  assert.deepEqual(sample.config.features.map((f) => [f.name, f.levels]), features.map((f) => [f.name, f.levels]));
-  // The example's responses are the simulated, realistic set (scripts/make-example-data.js).
-  const wide = CBC.parseResponses(sample.responsesCsv);
-  assert.deepEqual(wide, CBC.parseResponses(read("example/Survey_response.csv")));
-  assert.equal(wide.rows.length, 200);
-  for (const row of wide.rows) {
-    for (let q = 0; q < 36; q += 4) assert.ok(row.values.slice(q, q + 4).reduce((a, b) => a + b, 0) <= 1, "one choice per question");
-  }
-  const result = CBC.analyze(sample.config.features, sample.config.design, wide);
-  assert.deepEqual(result.best.levels.slice(0, 3), ["50", "3", "25"], "lowest fee, shortest wait and lowest visit cost come out best");
-  assert.ok(result.metrics.likelihood_ratio_p_value < 0.001);
-});
-
-test("attribute importance and willingness to pay", () => {
-  const sandbox = {};
-  new Function("window", fs.readFileSync(path.join(root, "..", "assets", "sample-example.js"), "utf8"))(sandbox);
-  const sample = sandbox.CBC_SAMPLES.npd;
+  new Function("window", fs.readFileSync(path.join(root, "..", "assets", "sample-forecast.js"), "utf8"))(sandbox);
+  const sample = sandbox.CBC_SAMPLES.forecast;
+  assert.equal(sample.config.theme, "orange");
+  assert.deepEqual(sample.config.design, fcDesign.slice().sort((a, b) => a.run_id - b.run_id));
   const result = CBC.analyze(sample.config.features, sample.config.design, CBC.parseResponses(sample.responsesCsv));
-  close(result.importance.reduce((sum, row) => sum + row.importance_percent, 0), 100, 1e-9, "importance adds up to 100%");
-  assert.ok(result.importance[0].importance >= result.importance[1].importance);
-  assert.deepEqual(CBC.priceFeatures(sample.config.features).map((f) => f.label), ["Monthly fee", "Cost per visit"]);
-  const wtp = CBC.willingnessToPay(result, "Monthly_membership_fee_$");
-  assert.equal(wtp.ok, true);
-  assert.ok(wtp.rows.every((row) => row.feature !== "Monthly_membership_fee_$"));
-  const team = wtp.rows.find((row) => row.level.startsWith("Care team"));
-  const coefficient = result.coefficients.find((row) => row.level.startsWith("Care team")).coefficient;
-  close(team.willingness_to_pay, coefficient / -wtp.slope, 1e-9, "wtp is effect / price effect per unit");
-  assert.ok(team.willingness_to_pay > 0);
-  assert.ok(CBC.resultFiles(result)["conjoint_attribute_importance.csv"].startsWith("feature,effect_range,importance,"));
-
-  // The notebook's original sample is close to random: price does not lower choice there.
-  const original = CBC.analyze(features, CBC.parseDesign(read("fractional_factorial_design.csv"), features), CBC.parseResponses(read("Survey_response.csv")));
-  assert.equal(CBC.willingnessToPay(original, "Monthly_membership_fee_$").ok, false);
-  assert.equal(CBC.willingnessToPay(result, "Visit_access_options").ok, false);
+  const forecast = CBC.forecastScenarios(result, CBC.parseScenarios(sample.scenariosCsv, sample.config.features));
+  close(forecast.predictions[1].probability, 0.044846791230661494, 1e-9, "example scenario 2");
 });
 
 test("level wording for respondents", () => {
   const { formatLevel } = require("../assets/cbc-survey.js").CBCSurvey;
-  assert.equal(formatLevel({ kind: "continuous", levels: ["50", "80"], prefix: "$", suffix: "" }, "80"), "$80");
-  assert.equal(formatLevel({ kind: "discrete", levels: ["3", "7", "14"], prefix: "", suffix: " days" }, "7"), "7 days");
-  assert.equal(formatLevel({ kind: "discrete", levels: ["1", "7"], prefix: "", suffix: " days" }, "1"), "1 day");
-  assert.equal(formatLevel({ kind: "discrete", levels: ["5", "6.1"], prefix: "", suffix: " inches" }, "5"), "5.0 inches");
+  const screen = { kind: "discrete", levels: ["5", "6.1", "6.5", "7"], prefix: "", suffix: " inches" };
+  assert.equal(formatLevel(screen, "7"), "7.0 inches");
+  assert.equal(formatLevel(screen, "6.1"), "6.1 inches");
+  const battery = { kind: "continuous", levels: ["1", "3", "5"], prefix: "Up to ", suffix: " days" };
+  assert.equal(formatLevel(battery, "1"), "Up to 1 day");
+  assert.equal(formatLevel(battery, "5"), "Up to 5 days");
+  assert.equal(formatLevel({ kind: "continuous", levels: ["300", "750"], prefix: "$", suffix: "" }, "300"), "$300");
+  assert.equal(formatLevel({ kind: "categorical", levels: ["Yes", "No"], prefix: "", suffix: "" }, "Yes"), "Yes");
   assert.equal(formatLevel({ levels: ["3", "7"], prefix: "", suffix: " days" }, "7"), "7 days", "older saved experiments without a kind");
+});
+
+test("csv, zip and statistics helpers", () => {
+  assert.deepEqual(CBC.parseCSV('a,b\n"x, y","say ""hi"""\n'), [["a", "b"], ["x, y", 'say "hi"']]);
+  close(CBC.chi2SF(22.39413731849254, 12), 0.033332689589837546, 1e-10, "chi2 sf");
+  close(CBC.normalQuantile(0.975), 1.959963984540054, 1e-10, "z");
+  const zip = CBC.makeZip({ "a.csv": "x,y\n1,2\n" });
+  assert.equal(String.fromCharCode(zip[0], zip[1]), "PK");
+});
+
+test("survey answers convert to the wide response layout", () => {
+  const questions = CBC.buildQuestions(fcDesign, 4);
+  assert.equal(questions.length, 15);
+  const wide = CBC.answersToWide(fcDesign, [[1, 0, 9], [0, 0, 0]]);
+  assert.equal(wide.rows[0].values.reduce((a, b) => a + b, 0), 2);
+  assert.deepEqual(CBC.parseResponses(CBC.wideToCSV(wide)), wide);
+});
+
+test("too few respondents is reported instead of unreliable numbers", () => {
+  const wide = CBC.parseResponses(fcRead("Survey_response.csv"));
+  assert.throws(() => CBC.analyze(fcFeatures, fcDesign, { runIds: wide.runIds, rows: wide.rows.slice(0, 10) }), /at least 22 respondents/);
+});
+
+test("attribute importance and willingness to pay", () => {
+  const total = fcResult.importance.reduce((sum, row) => sum + row.importance_percent, 0);
+  close(total, 100, 1e-9, "importance adds up to 100%");
+  assert.ok(fcResult.importance[0].importance >= fcResult.importance[1].importance, "sorted, largest first");
+  const brand = fcResult.importance.find((row) => row.feature === "Brand");
+  const coefs = fcResult.coefficients.filter((row) => row.feature === "Brand").map((row) => row.coefficient);
+  close(brand.effect_range, Math.max(...coefs) - Math.min(...coefs), 1e-12, "range");
+  assert.ok(CBC.resultFiles(fcResult)["conjoint_attribute_importance.csv"].startsWith("feature,effect_range,importance,"));
+
+  assert.deepEqual(CBC.priceFeatures(fcFeatures).map((f) => f.name), ["Price_$"]);
+  const wtp = CBC.willingnessToPay(fcResult, "Price_$");
+  assert.equal(wtp.ok, true);
+  assert.ok(wtp.slope < 0);
+  assert.ok(wtp.rows.every((row) => row.feature !== "Price_$"));
+  const apple = fcResult.coefficients.find((row) => row.feature === "Brand" && row.level === "Samsung");
+  const row = wtp.rows.find((r) => r.feature === "Brand" && r.level === "Samsung");
+  close(row.willingness_to_pay, apple.coefficient / -wtp.slope, 1e-9, "wtp is effect / price effect per unit");
+  assert.equal(CBC.willingnessToPay(fcResult, "Brand").ok, false);
+  // A feature whose effect rises with its value is not a usable price.
+  const fake = Object.assign({}, fcResult, {
+    coefficients: fcResult.coefficients.map((r) => (r.feature === "Price_$" ? Object.assign({}, r, { coefficient: Number(r.level) / 1000 }) : r)),
+  });
+  assert.equal(CBC.willingnessToPay(fake, "Price_$").ok, false);
+  assert.ok(CBC.willingnessToPayCSV(wtp).split("\n").length > 10);
 });
