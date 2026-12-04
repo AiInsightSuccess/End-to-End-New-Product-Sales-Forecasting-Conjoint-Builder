@@ -4,6 +4,8 @@ How to put the Sales Forecasting Builder online so that anyone can create an
 experiment, share its questionnaire link, collect responses, download them and
 forecast product scenarios.
 
+Live copy: https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/
+
 If the New Product Development builder is already online, most of this is
 done: the two apps can share one Supabase project. Skip to "Already running
 the New Product Development builder?" below.
@@ -133,6 +135,15 @@ To show the app inside the Wix page instead:
 The app shows an **Open in a new tab** button whenever it is running inside a
 frame.
 
+## Updating the app later
+
+When you upload a new version of the files, leave `assets/config.js` out, or
+check afterwards that it still holds your project URL and key. Files whose
+names start with a dot (`.github`, `.gitignore`, `.nojekyll`) are hidden on
+most computers and are skipped when you drag a folder into GitHub; on a Mac
+press Cmd+Shift+. in Finder to show them, or create them on GitHub with
+**Add file -> Create new file**.
+
 ## Privacy line
 
 Every questionnaire ends with a short note: no name, email or contact details
@@ -170,6 +181,11 @@ row per respondent with `run_id_1 ... run_id_N` set to 1 for chosen profiles and
 the **Download responses (CSV)** file can be analysed there too. The analysis
 is the same binary logistic regression as the notebook, with standard errors
 clustered by respondent.
+
+With **random order** switched on (the default), each respondent gets the
+questions, and the choices inside each question, in their own order. Answers
+are always saved against the original question and `run_id`, so the order shown
+never changes the data.
 
 The forecast step uses the fitted model to predict the purchase probability
 of any product scenario you type in or upload as a

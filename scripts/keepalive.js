@@ -7,7 +7,7 @@ const path = require("node:path");
 const sandbox = {};
 new Function("window", fs.readFileSync(path.join(__dirname, "..", "assets", "config.js"), "utf8"))(sandbox);
 const config = sandbox.CBC_CONFIG || {};
-const url = String(config.supabaseUrl || "").trim().replace(/\/+$/, "");
+const url = String(config.supabaseUrl || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/i, "");
 const key = String(config.supabaseKey || "").trim();
 
 if (!url || !key) {

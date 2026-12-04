@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "End-to-End New Product Sales Forecasting: Conjoint Builder"
+abstract: "Browser-based tool for forecasting demand for a new product: choice-based conjoint design, an online questionnaire, logistic-regression analysis, and purchase-probability forecasts for product scenarios."
+authors:
+  - name: "AI Insights for Success"
+    website: "https://www.aiinsightsuccess.com"
+license: MIT
+repository-code: "https://github.com/AiInsightSuccess/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder"
+url: "https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/"
+keywords:
+  - conjoint analysis
+  - choice-based conjoint
+  - sales forecasting
+  - demand forecasting
+  - purchase probability
+  - new product development
+  - web application
+  - javascript

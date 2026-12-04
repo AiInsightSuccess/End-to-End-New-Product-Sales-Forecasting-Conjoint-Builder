@@ -165,3 +165,29 @@ test("too few respondents is reported instead of unreliable numbers", () => {
   const wide = CBC.parseResponses(fcRead("Survey_response.csv"));
   assert.throws(() => CBC.analyze(fcFeatures, fcDesign, { runIds: wide.runIds, rows: wide.rows.slice(0, 10) }), /at least 22 respondents/);
 });
+
+test("attribute importance and willingness to pay", () => {
+  const total = fcResult.importance.reduce((sum, row) => sum + row.importance_percent, 0);
+  close(total, 100, 1e-9, "importance adds up to 100%");
+  assert.ok(fcResult.importance[0].importance >= fcResult.importance[1].importance, "sorted, largest first");
+  const brand = fcResult.importance.find((row) => row.feature === "Brand");
+  const coefs = fcResult.coefficients.filter((row) => row.feature === "Brand").map((row) => row.coefficient);
+  close(brand.effect_range, Math.max(...coefs) - Math.min(...coefs), 1e-12, "range");
+  assert.ok(CBC.resultFiles(fcResult)["conjoint_attribute_importance.csv"].startsWith("feature,effect_range,importance,"));
+
+  assert.deepEqual(CBC.priceFeatures(fcFeatures).map((f) => f.name), ["Price_$"]);
+  const wtp = CBC.willingnessToPay(fcResult, "Price_$");
+  assert.equal(wtp.ok, true);
+  assert.ok(wtp.slope < 0);
+  assert.ok(wtp.rows.every((row) => row.feature !== "Price_$"));
+  const apple = fcResult.coefficients.find((row) => row.feature === "Brand" && row.level === "Samsung");
+  const row = wtp.rows.find((r) => r.feature === "Brand" && r.level === "Samsung");
+  close(row.willingness_to_pay, apple.coefficient / -wtp.slope, 1e-9, "wtp is effect / price effect per unit");
+  assert.equal(CBC.willingnessToPay(fcResult, "Brand").ok, false);
+  // A feature whose effect rises with its value is not a usable price.
+  const fake = Object.assign({}, fcResult, {
+    coefficients: fcResult.coefficients.map((r) => (r.feature === "Price_$" ? Object.assign({}, r, { coefficient: Number(r.level) / 1000 }) : r)),
+  });
+  assert.equal(CBC.willingnessToPay(fake, "Price_$").ok, false);
+  assert.ok(CBC.willingnessToPayCSV(wtp).split("\n").length > 10);
+});

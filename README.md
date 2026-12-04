@@ -1,26 +1,40 @@
-# Sales Forecasting Builder
+# End-to-End New Product Sales Forecasting: Conjoint Builder
 
-A free web app from [AI Insights for Success](https://www.aiinsightsuccess.com/solutions/new-product-sales-forecasting)
-for forecasting demand for a new product before launch, from start to finish
-in a browser:
+**[Open the app](https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/)** ·
+[See example results and forecast](https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/#example) ·
+[Try the example questionnaire](https://aiinsightsuccess.github.io/End-to-End-New-Product-Sales-Forecasting-Conjoint-Builder/survey.html?e=example)
+
+A free web app from [AI Insights for Success](https://www.aiinsightsuccess.com/solutions/new-product-sales-forecasting) for forecasting demand
+for a new product before launch, from start to finish in a browser, with
+nothing to install.
+
+| Respondents see | You get |
+|---|---|
+| ![Questionnaire](docs/questionnaire.png) | ![Forecast](docs/forecast.png) |
+
+## What it does
 
 1. **Upload** a small CSV listing your product features (`Feature_specs.csv`).
 2. **Review** the generated feature template and name each option.
 3. **Generate** a D-optimal fractional factorial design.
-4. **Share** one questionnaire link with respondents.
-5. **See the results**: which features and levels drive choice.
+4. **Share** one questionnaire link with respondents. Questions and choices
+   can be shown in a different random order to each person.
+5. **See the results**: the most preferred combination, which features matter
+   and by how much, and what each level is worth.
 6. **Forecast** the purchase probability of the product versions you are
    considering, including values between the tested levels.
 
-There is nothing to install. The design, the analysis and the forecast run in
-the browser; only the questionnaire and the collected answers are stored in a
-database.
+Download the responses, every output file, the charts as images, or print the
+page as a PDF. The design, the analysis and the forecast run in the browser;
+only the questionnaire and the collected answers are stored in a database.
 
-Prefer Python and Jupyter? The same method is available as a notebook in
-[New-Product-Sales-Forecasting-Conjoint-Analysis](https://github.com/AiInsightSuccess/New-Product-Sales-Forecasting-Conjoint-Analysis).
-This app is a separate project and does not change the notebook.
+Related projects:
 
-## Try it
+- Python notebook version of the same method:
+  [New-Product-Sales-Forecasting-Conjoint-Analysis](https://github.com/AiInsightSuccess/New-Product-Sales-Forecasting-Conjoint-Analysis)
+- New product development builder: [app](https://aiinsightsuccess.github.io/End-to-End-New-Product-Development-Conjoint-Experiment-Builder/) · [code](https://github.com/AiInsightSuccess/End-to-End-New-Product-Development-Conjoint-Experiment-Builder)
+
+## Try it locally
 
 Download this repository and open `index.html`. **See the example results**
 shows a finished smartphone study straight away, forecast included; **Use the
@@ -28,7 +42,7 @@ sample smartphone example** walks you through building one. Without a database
 the app runs in demo mode: every step works, but questionnaire links only open
 in your own browser.
 
-To check the numbers with the sample data: in step 3 choose **Use an existing
+To check the numbers against the notebook: in step 3 choose **Use an existing
 design file instead** and pick `sample-data/fractional_factorial_design.csv`,
 in step 5 upload `sample-data/Survey_response.csv`, and in step 6 upload
 `sample-data/Forecasting_Model_Spec.csv`.
@@ -59,15 +73,23 @@ and a link on your website.
 Respondents see a few product profiles at a time and pick one, or "None of
 these". Each profile becomes a chosen / not chosen observation, and a logistic
 regression with standard errors clustered by respondent estimates how each
-feature level changes the chance of being chosen.
+feature level changes the chance of being chosen. This is the same model as
+the Python notebook, and on the notebook's sample data the results match.
 
-The forecast step scores any product scenario with that model. A number
+From the fitted model the app also reports:
+
+- **Attribute importance**: each feature's share of the total influence on
+  choice (the gap between its most and least preferred level).
+- **Willingness to pay (approximate)**: each level's effect divided by the
+  effect of one unit of price, using a straight-line fit across the prices
+  tested. Amounts beyond the tested price range are flagged as extrapolations.
+
+The forecast step scores any product scenario with the same model. A number
 between two tested levels is interpolated between their effects, a number
 outside the tested range uses the nearest tested level, and categories must be
 ones that were tested. The result is a stated-preference purchase probability,
 not a sales volume: turning it into unit sales needs assumptions about market
-size, awareness and availability. On the sample data the model and the
-scenario predictions match the Python notebook.
+size, awareness and availability.
 
 ## Tests
 
@@ -76,6 +98,10 @@ node --test tests/engine.test.js
 ```
 
 Node 18 or newer; no packages to install.
+
+## Citing
+
+See [CITATION.cff](CITATION.cff), or use **Cite this repository** on GitHub.
 
 ## License
 

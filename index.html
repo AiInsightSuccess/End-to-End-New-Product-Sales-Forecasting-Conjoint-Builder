@@ -46,7 +46,16 @@
   <script src="assets/cbc-store.js"></script>
   <script src="assets/cbc-survey.js"></script>
   <script src="assets/sample-forecast.js"></script>
-  <script>window.CBC_APP = {};</script>
+  <script>
+    window.CBC_APP = {
+      storage: "cbc.forecast",
+      sample: "forecast",
+      theme: "orange",
+      forecast: true,
+      zipName: "sales_forecasting_results.zip",
+      resultsIntro: "Which features and levels drive choice. Continue to the next step to predict purchase probability for your own product scenarios."
+    };
+  </script>
   <script src="assets/app.js"></script>
 </body>
 </html>

@@ -66,6 +66,16 @@
     return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
   }
 
+  function shuffle(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const swap = list[i];
+      list[i] = list[j];
+      list[j] = swap;
+    }
+    return list;
+  }
+
   function chunk(list, size) {
     const out = [];
     for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
@@ -88,8 +98,18 @@
     const questions = chunk(config.design || [], size);
     const allowNone = config.allowNone !== false;
     const showRunId = config.showRunId !== false;
-    const answers = [];
-    let current = 0;
+    const answers = questions.map(() => 0);
+    let current = 0; // how many questions this respondent has answered
+
+    // Each respondent can get the questions, and the choices inside each one, in
+    // their own random order. Answers are always saved against the original
+    // question and run_id, so the order shown never affects the analysis.
+    const questionOrder = questions.map((_, index) => index);
+    const choiceOrder = questions.map((profiles) => profiles.map((_, index) => index));
+    if (config.randomize) {
+      shuffle(questionOrder);
+      choiceOrder.forEach(shuffle);
+    }
 
     container.textContent = "";
     container.classList.add("survey");
@@ -136,7 +156,8 @@
     }
 
     function render() {
-      const profiles = questions[current];
+      const questionIndex = questionOrder[current];
+      const profiles = choiceOrder[questionIndex].map((index) => questions[questionIndex][index]);
       let selected = null; // run_id, or 0 for none
       const name = "cbc-choice-" + current;
 
@@ -242,7 +263,7 @@
 
       submit.addEventListener("click", () => {
         if (selected === null) return;
-        answers[current] = selected;
+        answers[questionIndex] = selected;
         current += 1;
         if (current >= questions.length) finish();
         else {

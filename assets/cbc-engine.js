@@ -6,9 +6,9 @@
  *   Feature_specs.csv -> Feature_template.csv -> fractional_factorial_design.csv
  *   -> survey responses -> logistic-regression conjoint results
  *
- * It is a JavaScript port of the Python in the companion notebook repository
- * (New-Product-Sales-Forecasting-Conjoint-Analysis). tests/engine.test.js checks
- * the numbers against that notebook's outputs in sample-data/outputs/.
+ * It is a JavaScript port of the Python in the AI Insights for Success conjoint
+ * notebooks. tests/engine.test.js checks the numbers against a notebook's
+ * outputs in sample-data/outputs/.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -1237,11 +1237,30 @@
       );
     }
 
+    // Attribute importance: how far each feature can move the outcome (range of
+    // its level effects), as a share of the total across features.
+    const ranges = features.map((feature, f) => Math.max.apply(null, coefficientOf[f]) - Math.min.apply(null, coefficientOf[f]));
+    const totalRange = ranges.reduce((sum, value) => sum + value, 0);
+    const importance = features
+      .map((feature, f) => {
+        const values = coefficientOf[f];
+        return {
+          feature: feature.name,
+          effect_range: ranges[f],
+          importance: totalRange > 0 ? ranges[f] / totalRange : 0,
+          importance_percent: totalRange > 0 ? (100 * ranges[f]) / totalRange : 0,
+          most_preferred_level: feature.levels[values.indexOf(Math.max.apply(null, values))],
+          least_preferred_level: feature.levels[values.indexOf(Math.min.apply(null, values))],
+        };
+      })
+      .sort((a, b) => b.importance - a.importance);
+
     return {
       features,
       design,
       alpha,
       topN,
+      importance,
       warnings,
       clustered,
       metrics,
@@ -1303,11 +1322,86 @@
       combinationHeader,
       combinationRows(result.combinations.slice(0, result.topN))
     );
+    const importanceKeys = Object.keys(result.importance[0]);
+    files["conjoint_attribute_importance.csv"] = toCSV(
+      importanceKeys,
+      result.importance.map((row) => importanceKeys.map((key) => row[key]))
+    );
     files["conjoint_optimum_combination_long.csv"] = toCSV(
       ["feature", "optimum_level", "predicted_probability_for_combination", "predicted_odds_for_combination"],
       names.map((name, f) => [name, result.best.levels[f], result.best.predicted_probability, result.best.predicted_odds])
     );
     return files;
+  }
+
+  // ------------------------------------------------- willingness to pay ----
+
+  /** Number features that look like a price: a currency sign, or price/fee/cost in the name. */
+  function priceFeatures(features) {
+    return features.filter(
+      (feature) =>
+        isNumericKind(feature.kind) &&
+        feature.levels.length >= 2 &&
+        (/[$£€]/.test((feature.prefix || "") + (feature.suffix || "") + feature.name) ||
+          /price|fee|cost|tariff|charge/i.test(feature.name + " " + (feature.label || "")))
+    );
+  }
+
+  /**
+   * Approximate willingness to pay. A straight line is fitted through the price
+   * feature's level effects to get the effect of one currency unit; each other
+   * level's effect is then divided by it. Returns {ok, reason, slope, rows}.
+   */
+  function willingnessToPay(result, priceFeatureName) {
+    const price = result.features.find((feature) => feature.name === priceFeatureName);
+    if (!price || !isNumericKind(price.kind)) return { ok: false, reason: "Choose a number feature that holds the price.", rows: [] };
+    const points = result.coefficients
+      .filter((row) => row.feature === price.name)
+      .map((row) => ({ x: Number(row.level), y: row.coefficient }));
+    const n = points.length;
+    const meanX = points.reduce((sum, p) => sum + p.x, 0) / n;
+    const meanY = points.reduce((sum, p) => sum + p.y, 0) / n;
+    let sxx = 0;
+    let sxy = 0;
+    points.forEach((p) => {
+      sxx += (p.x - meanX) * (p.x - meanX);
+      sxy += (p.x - meanX) * (p.y - meanY);
+    });
+    const slope = sxx > 0 ? sxy / sxx : 0;
+    if (!(slope < 0)) {
+      return {
+        ok: false,
+        slope,
+        reason:
+          "In these responses a higher price did not lower the chance of being chosen, so willingness to pay cannot be worked out. " +
+          "This usually means more responses are needed, or that this feature is not really the price.",
+        rows: [],
+      };
+    }
+    const perUnit = -slope;
+    const rows = result.coefficients
+      .filter((row) => row.feature !== price.name)
+      .map((row) => ({
+        feature: row.feature,
+        level: row.level,
+        reference_level: row.reference_level,
+        is_reference: row.is_reference,
+        coefficient: row.coefficient,
+        willingness_to_pay: row.coefficient / perUnit,
+        willingness_to_pay_ci_lower: row.is_reference ? NaN : row.ci_lower / perUnit,
+        willingness_to_pay_ci_upper: row.is_reference ? NaN : row.ci_upper / perUnit,
+        significant: row.significant,
+        price_feature: price.name,
+      }));
+    return { ok: true, reason: "", slope, priceFeature: price.name, rows };
+  }
+
+  function willingnessToPayCSV(wtp) {
+    const keys = [
+      "feature", "level", "reference_level", "is_reference", "coefficient", "willingness_to_pay",
+      "willingness_to_pay_ci_lower", "willingness_to_pay_ci_upper", "significant", "price_feature",
+    ];
+    return toCSV(keys, wtp.rows.map((row) => keys.map((key) => row[key])));
   }
 
   // ---------------------------------------------------------- scenarios ----
@@ -1588,6 +1682,9 @@
     parseResponses,
     analyze,
     resultFiles,
+    priceFeatures,
+    willingnessToPay,
+    willingnessToPayCSV,
     parseScenarios,
     scenariosToCSV,
     forecastScenarios,

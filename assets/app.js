@@ -1,12 +1,14 @@
 /*
- * Sales Forecasting Builder: the six-step app in index.html.
+ * Conjoint experiment builder: the step-by-step app in index.html.
+ * The same file runs both AI Insights for Success builders; each page sets
+ * what differs (theme, example, the extra forecast step) in window.CBC_APP.
  *
  *   1. Upload Feature_specs.csv
  *   2. Review and edit the generated Feature_template.csv
  *   3. Generate fractional_factorial_design.csv
  *   4. Create the experiment (questionnaire) link
  *   5. See the results
- *   6. Forecast purchase probability for new product scenarios
+ *   6. Forecast purchase probability for new product scenarios (forecasting app)
  */
 (function () {
   "use strict";
@@ -18,14 +20,13 @@
   // App settings. A page can override any of them with window.CBC_APP.
   const APP = Object.assign(
     {
-      id: "forecast",
-      storage: "cbc.forecast",
-      sample: "forecast",
-      exampleId: "example",
-      theme: "orange",
-      forecast: true,
-      zipName: "sales_forecasting_results.zip",
-      resultsIntro: "Which features and levels drive choice. Continue to the next step to predict purchase probability for your own product scenarios.",
+      storage: "cbc", // prefix for this app's saved draft and experiment list in the browser
+      sample: "npd", // which built-in example (window.CBC_SAMPLES[...]) this app uses
+      exampleId: "example", // survey.html?e=<exampleId> opens the example questionnaire
+      theme: "", // "" (blue) or "orange"
+      forecast: false, // adds step 6, Forecast
+      zipName: "conjoint_results.zip",
+      resultsIntro: "Which features and levels drive choice, and the combination respondents are most likely to choose.",
     },
     window.CBC_APP || {}
   );
@@ -67,6 +68,9 @@
         question: CBCSurvey.DEFAULT_TEXT.question,
         allowNone: true,
         showRunId: true,
+        randomize: true,
+        priceFeature: "",
+        analysis: { alpha: 0.05, topN: 10, clusterSE: true },
       },
       experiment: null, // {id, adminToken, title}
       uploadedResponses: null, // wide responses from an uploaded Survey_response.csv
@@ -265,6 +269,7 @@
       question: s.question.trim() || CBCSurvey.DEFAULT_TEXT.question,
       allowNone: Boolean(s.allowNone),
       showRunId: Boolean(s.showRunId),
+      randomize: Boolean(s.randomize),
       optionsPerQuestion: Number(s.optionsPerQuestion) || 4,
       theme: APP.theme,
       features: state.features,
@@ -774,6 +779,7 @@
       ]),
       h("label", { class: "check" }, [bind("allowNone", h("input", { type: "checkbox", checked: s.allowNone }), true), h("span", { text: "Offer a “None of these” answer on every question" })]),
       h("label", { class: "check" }, [bind("showRunId", h("input", { type: "checkbox", checked: s.showRunId }), true), h("span", { text: "Show the Run ID under each choice" })]),
+      h("label", { class: "check" }, [bind("randomize", h("input", { type: "checkbox", checked: s.randomize }), true), h("span", { text: "Give each respondent the questions, and the choices within each question, in a different random order (recommended: it stops the order influencing the results)" })]),
     ]);
 
     const createButton = h("button", { class: "btn primary", type: "button", text: state.experiment ? "Create a new experiment link" : "Create experiment link" });
@@ -854,6 +860,15 @@
     return null;
   }
 
+  function analysisOptions() {
+    const saved = state.settings.analysis || {};
+    return {
+      alpha: [0.01, 0.05, 0.1].includes(Number(saved.alpha)) ? Number(saved.alpha) : 0.05,
+      topN: [5, 10, 20].includes(Number(saved.topN)) ? Number(saved.topN) : 10,
+      clusterSE: saved.clusterSE !== false,
+    };
+  }
+
   function runAnalysis() {
     transient.result = null;
     transient.resultError = "";
@@ -861,7 +876,7 @@
     const wide = currentWide();
     if (!wide || !wide.rows.length) return;
     try {
-      transient.result = CBC.analyze(state.features, state.design, wide);
+      transient.result = CBC.analyze(state.features, state.design, wide, analysisOptions());
     } catch (error) {
       transient.resultError = error.message;
       transient.resultWaiting = error.code === "TOO_FEW_RESPONDENTS";
@@ -1001,7 +1016,12 @@
     const featureByName = new Map(features.map((f) => [f.name, f]));
     body.push(h("h3", { style: "margin-top:22px", text: "Which features matter" }));
     body.push(h("p", { class: "small muted", text: "A joint test for each feature. A p-value below " + result.alpha + " means the feature has a clear effect on choice; a shorter bar is stronger evidence." }));
-    body.push(h("div", { class: "chart" }, significanceChart(result, featureByName)));
+    body.push(chartBlock(significanceChart(result, featureByName), "conjoint_feature_p_values.png"));
+
+    // Attribute importance.
+    body.push(h("h3", { style: "margin-top:22px", text: "How much each feature matters" }));
+    body.push(h("p", { class: "small muted", text: "Each feature's share of the total influence on choice: the gap between its most and least preferred level, compared across features." }));
+    body.push(chartBlock(importanceChart(result, featureByName), "conjoint_attribute_importance.png"));
     body.push(h("details", null, [
       h("summary", { style: "cursor:pointer;font-weight:600", text: "Show as a table" }),
       h("div", { class: "table-scroll", style: "margin-top:10px" }, h("table", { class: "grid compact" }, [
@@ -1019,7 +1039,7 @@
     // Coefficients.
     body.push(h("h3", { style: "margin-top:22px", text: "How each level changes the chance of being chosen" }));
     body.push(h("p", { class: "small muted", text: "Each bar compares a level with the first (reference) level of its feature. Bars to the right make a profile more likely to be chosen, bars to the left less likely. Thin lines show the 95% confidence interval." }));
-    body.push(h("div", { class: "chart" }, coefficientChart(result)));
+    body.push(chartBlock(coefficientChart(result), "conjoint_coefficients_by_feature.png"));
     body.push(h("div", { class: "legend" }, [
       h("span", null, [h("i", { style: "background:var(--pos)" }), "More likely to be chosen than the reference level"]),
       h("span", null, [h("i", { style: "background:var(--neg)" }), "Less likely"]),
@@ -1058,9 +1078,78 @@
       ])));
     }
 
+    // Willingness to pay.
+    const prices = CBC.priceFeatures(features);
+    let wtp = null;
+    if (prices.length) {
+      const chosen = prices.find((f) => f.name === state.settings.priceFeature) || prices[0];
+      wtp = CBC.willingnessToPay(result, chosen.name);
+      const money = (value) => (value < 0 ? "−" : "+") + levelText(chosen, String(Math.round(Math.abs(value))));
+      const tested = Number(chosen.levels[chosen.levels.length - 1]) - Number(chosen.levels[0]);
+      body.push(h("h3", { style: "margin-top:22px", text: "What each level is worth (approximate willingness to pay)" }));
+      if (prices.length > 1) {
+        const pick = h("select", { style: "max-width:320px", "aria-label": "Price feature" }, prices.map((f) => h("option", { value: f.name, selected: f.name === chosen.name, text: featureLabel(f) })));
+        pick.addEventListener("change", () => {
+          state.settings.priceFeature = pick.value;
+          if (!state.viewOnly) saveDraft();
+          render();
+        });
+        body.push(h("label", { class: "field" }, [h("span", { text: "Measure value against" }), pick]));
+      }
+      if (!wtp.ok) {
+        body.push(notice("", wtp.reason));
+      } else {
+        body.push(h("p", { class: "small muted", text:
+          "How much more of “" + featureLabel(chosen) + "” the average respondent would accept to get this level instead of the reference level " +
+          "(a minus sign means they would need that much less). It assumes price affects choice in a straight line across the prices tested, so treat it as a guide." }));
+        body.push(h("div", { class: "table-scroll" }, h("table", { class: "grid compact" }, [
+          h("thead", null, h("tr", null, ["Feature", "Level", "Compared with", "Worth"].map((t, i) => h("th", { class: i === 3 ? "num" : null, text: t })))),
+          h("tbody", null, wtp.rows.filter((row) => !row.is_reference).map((row) => {
+            const feature = featureByName.get(row.feature);
+            const beyond = Math.abs(row.willingness_to_pay) > tested;
+            return h("tr", null, [
+              h("td", { text: featureLabel(feature) }),
+              h("td", { text: levelText(feature, row.level) }),
+              h("td", { class: "muted", text: levelText(feature, row.reference_level) }),
+              h("td", { class: "num nowrap" }, [
+                h("strong", { text: money(row.willingness_to_pay) + (row.significant ? " ★" : "") }),
+                beyond ? h("div", { class: "small muted", text: "beyond the prices tested" }) : null,
+              ]),
+            ]);
+          })),
+        ])));
+        body.push(h("p", { class: "small muted", text: "★ the level's effect is significant at " + pct(result.alpha, 0) + ". Amounts larger than the range of prices tested are extrapolations." }));
+      }
+    }
+
+    // Analysis settings.
+    const options = analysisOptions();
+    const setOption = (key, value) => {
+      state.settings.analysis = Object.assign({}, options, { [key]: value });
+      if (!state.viewOnly) saveDraft();
+      runAnalysis();
+      render();
+    };
+    const optionSelect = (key, choices, format) => {
+      const select = h("select", null, choices.map((value) => h("option", { value: String(value), selected: value === options[key], text: format(value) })));
+      select.addEventListener("change", () => setOption(key, Number(select.value)));
+      return select;
+    };
+    const clusterBox = h("input", { type: "checkbox", checked: options.clusterSE });
+    clusterBox.addEventListener("change", () => setOption("clusterSE", clusterBox.checked));
+    body.push(h("details", { class: "no-print", style: "margin-top:22px" }, [
+      h("summary", { style: "cursor:pointer;font-weight:600", text: "Analysis settings" }),
+      h("div", { class: "form-grid", style: "margin-top:10px" }, [
+        h("label", { class: "field" }, [h("span", { text: "Significance level" }), optionSelect("alpha", [0.01, 0.05, 0.1], (v) => pct(v, 0) + (v === 0.05 ? " (standard)" : ""))]),
+        h("label", { class: "field" }, [h("span", { text: "Top combinations to list" }), optionSelect("topN", [5, 10, 20], (v) => String(v))]),
+        h("label", { class: "check", style: "align-self:end" }, [clusterBox, h("span", { text: "Allow for each respondent answering several questions (clustered standard errors, recommended)" })]),
+      ]),
+    ]));
+
     // Downloads.
     const files = () => {
       const all = CBC.resultFiles(result, wide);
+      if (wtp && wtp.ok) all["conjoint_willingness_to_pay.csv"] = CBC.willingnessToPayCSV(wtp);
       all["fractional_factorial_design.csv"] = CBC.designToCSV(features, result.design);
       all["levels_used.csv"] = CBC.levelsUsedToCSV(features);
       return all;
@@ -1069,12 +1158,13 @@
     body.push(h("h3", { style: "margin-top:22px", text: "Download the results" }));
     body.push(h("div", { class: "row" }, [
       h("button", { class: "btn primary", type: "button", text: "Download everything (.zip)", onclick: () => download(APP.zipName, CBC.makeZip(files())) }),
+      h("button", { class: "btn", type: "button", text: "Print or save as PDF", onclick: () => window.print() }),
     ]));
     body.push(h("details", null, [
       h("summary", { style: "cursor:pointer;font-weight:600", text: "Individual files (" + names.length + ")" }),
       h("div", { class: "row", style: "margin-top:10px" }, names.map((name) => downloadButton(name, name, () => files()[name]))),
     ]));
-    body.push(h("p", { class: "small muted", text: "These are the same files the Python notebook produces" + (result.clustered ? ", using a logistic regression with standard errors clustered by respondent." : ".") }));
+    body.push(h("p", { class: "small muted", text: "The files follow the Python notebook's layout, with attribute importance and willingness to pay added" + (result.clustered ? ". The model is a logistic regression with standard errors clustered by respondent." : ". The model is a logistic regression.") }));
   }
 
   // Step 6 ------------------------------------------------------------------
@@ -1362,6 +1452,83 @@
     return svg;
   }
 
+  function importanceChart(result, featureByName) {
+    const width = 960;
+    const labelWidth = 330;
+    const plotLeft = labelWidth + 12;
+    const plotRight = width - 90;
+    const rowHeight = 30;
+    const rows = result.importance;
+    const height = 8 + rows.length * rowHeight + 26;
+    const top = Math.max(0.01, rows[0].importance);
+    const limit = Math.min(1, Math.ceil(top * 10) / 10);
+    const scale = (share) => plotLeft + (share / limit) * (plotRight - plotLeft);
+    const svg = svgEl("svg", { viewBox: "0 0 " + width + " " + height, role: "img", "aria-label": "Share of influence on choice for each feature" });
+    for (let tick = 0; tick <= limit + 1e-9; tick += limit / 4) {
+      svg.appendChild(svgEl("line", { class: tick === 0 ? "axis" : "gridline", x1: scale(tick), x2: scale(tick), y1: 4, y2: height - 24 }));
+      svg.appendChild(svgEl("text", { x: scale(tick), y: height - 8, "text-anchor": "middle" }, Math.round(tick * 100) + "%"));
+    }
+    rows.forEach((row, index) => {
+      const y = 8 + index * rowHeight;
+      const mid = y + rowHeight / 2;
+      const feature = featureByName.get(row.feature);
+      svg.appendChild(svgEl("text", { x: labelWidth, y: mid + 4, "text-anchor": "end" }, clip(featureLabel(feature), 46)));
+      svg.appendChild(svgEl("path", { class: "bar-plain", d: barPath(plotLeft, Math.max(scale(row.importance), plotLeft + 2), mid - 7, 14) }));
+      svg.appendChild(svgEl("text", { class: "value", x: scale(row.importance) + 8, y: mid + 4 }, pct(row.importance, 0)));
+      const hit = svgEl("rect", { class: "hit", x: 0, y, width, height: rowHeight });
+      hit.setAttribute("data-tip", featureLabel(feature) + "\n" + pct(row.importance) + " of the total influence on choice\nMost preferred: " + levelText(feature, row.most_preferred_level) + "\nLeast preferred: " + levelText(feature, row.least_preferred_level));
+      svg.appendChild(hit);
+    });
+    return svg;
+  }
+
+  /** Save an on-screen SVG chart as a PNG image (styles are copied in first). */
+  function downloadChart(svg, filename) {
+    const box = svg.viewBox.baseVal;
+    const copy = svg.cloneNode(true);
+    const originals = svg.querySelectorAll("*");
+    const copies = copy.querySelectorAll("*");
+    const properties = ["fill", "stroke", "stroke-width", "stroke-dasharray", "opacity", "font-family", "font-size", "font-weight", "paint-order", "stroke-linejoin"];
+    originals.forEach((node, index) => {
+      const style = getComputedStyle(node);
+      copies[index].setAttribute("style", properties.map((name) => name + ":" + style.getPropertyValue(name)).join(";"));
+    });
+    copy.querySelectorAll(".hit").forEach((node) => node.remove());
+    copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    copy.setAttribute("width", box.width);
+    copy.setAttribute("height", box.height);
+    const background = svgEl("rect", { x: 0, y: 0, width: box.width, height: box.height, fill: "#ffffff" });
+    copy.insertBefore(background, copy.firstChild);
+    const image = new Image();
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: "image/svg+xml;charset=utf-8" }));
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = box.width * 2;
+      canvas.height = box.height * 2;
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => {
+        const link = h("a", { href: URL.createObjectURL(blob), download: filename });
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }, "image/png");
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      fail(new Error("The chart image could not be created in this browser."));
+    };
+    image.src = url;
+  }
+
+  function chartBlock(svg, filename) {
+    return h("div", null, [
+      h("div", { class: "chart" }, svg),
+      h("div", { class: "no-print", style: "text-align:right;margin-top:4px" },
+        h("button", { class: "btn small", type: "button", text: "Download chart (PNG)", onclick: () => downloadChart(svg, filename) })),
+    ]);
+  }
+
   function significanceChart(result, featureByName) {
     const width = 960;
     const labelWidth = 330;
@@ -1385,7 +1552,10 @@
       const p = known ? row.p_value : 0;
       svg.appendChild(svgEl("text", { x: labelWidth, y: mid + 4, "text-anchor": "end", style: row.significant ? "font-weight:700" : "" }, clip(featureLabel(feature), 46)));
       if (known) svg.appendChild(svgEl("path", { class: "bar-plain", d: barPath(plotLeft, Math.max(scale(p), plotLeft + 2), mid - 7, 14) }));
-      svg.appendChild(svgEl("text", { class: "value", x: scale(p) + 8, y: mid + 4 }, known ? "p = " + fmtP(row.p_value) + (row.significant ? " ★ significant" : "") : "not enough data"));
+      // Keep the label clear of the dashed threshold line when the bar ends near it.
+      const labelX = Math.abs(scale(p) - scale(result.alpha)) < 14 || scale(p) < scale(result.alpha) ? Math.max(scale(p), scale(result.alpha)) + 10 : scale(p) + 8;
+      const pText = row.p_value < 0.001 ? "p < 0.001" : "p = " + fmtP(row.p_value);
+      svg.appendChild(svgEl("text", { class: "value", x: labelX, y: mid + 4 }, known ? pText + (row.significant ? " ★ significant" : "") : "not enough data"));
       const hit = svgEl("rect", { class: "hit", x: 0, y, width, height: rowHeight });
       hit.setAttribute("data-tip", featureLabel(feature) + "\np-value " + fmtP(row.p_value) + "\nWald chi-square " + fmt(row.wald_chi_square, 2) + " on " + row.degrees_of_freedom + " df\n" + (row.significant ? "Clear effect on choice" : "No clear effect on choice yet"));
       svg.appendChild(hit);

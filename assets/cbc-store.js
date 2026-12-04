@@ -11,7 +11,8 @@
   "use strict";
 
   const config = root.CBC_CONFIG || {};
-  const url = String(config.supabaseUrl || "").trim().replace(/\/+$/, "");
+  // Accept the project URL with or without the "/rest/v1" API path on the end.
+  const url = String(config.supabaseUrl || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/i, "");
   const key = String(config.supabaseKey || config.supabaseAnonKey || "").trim();
   const remote = Boolean(url && key);
 

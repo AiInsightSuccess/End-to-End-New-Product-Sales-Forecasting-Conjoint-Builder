@@ -421,3 +421,16 @@ table.wrap-head thead th { white-space: normal; overflow-wrap: anywhere; vertica
 :root[data-theme="orange"] .badge.neutral { background: #f6ebe1; }
 :root[data-theme="orange"] .chart .axis { stroke: #e2c3a6; }
 :root[data-theme="orange"] .chart .gridline { stroke: #f6e6d6; }
+
+/* Printing the results (or saving them as a PDF). */
+@media print {
+  body { background: #fff; }
+  .wrap { max-width: none; padding: 0; }
+  .steps, #start-over, #open-tab, #my-experiments, #mode-banner, #tooltip, .btn, .no-print, .example-strip, input[type="file"], .linkbox { display: none !important; }
+  .card { box-shadow: none; }
+  .card-head { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .table-scroll { overflow: visible; }
+  .chart, .tiles, table.grid tr { break-inside: avoid; }
+  h3 { break-after: avoid; }
+  details > summary { list-style: none; }
+}
