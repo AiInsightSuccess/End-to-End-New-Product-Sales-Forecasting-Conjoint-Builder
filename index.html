@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="orange">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sales Forecasting Builder | AI Insights for Success</title>
+  <meta name="description" content="Forecast demand for a new product before launch: run a choice-based conjoint study and predict purchase probability for your own product scenarios.">
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="card card-pad">
+      <div class="row spread">
+        <div>
+          <div class="eyebrow">AI Insights for Success</div>
+          <h1>New Product Sales Forecasting: Conjoint Experiment Builder</h1>
+        </div>
+        <div class="row">
+          <a class="btn small hidden" id="open-tab" target="_blank" rel="noopener">Open in a new tab</a>
+          <button class="btn small" id="start-over" type="button">Start over</button>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:6px">
+        Upload your product features, share one questionnaire link with respondents, then predict
+        how likely customers are to buy the product versions you are considering.
+      </p>
+      <div id="mode-banner" style="margin-top:12px"></div>
+    </header>
+
+    <ol class="steps" id="steps" aria-label="Steps"></ol>
+    <section id="panel" aria-live="polite"></section>
+    <section id="my-experiments" style="margin-top:16px"></section>
+
+    <p class="small muted" style="margin-top:18px">
+      Free and open source (MIT). Prefer Python?
+      <a href="https://github.com/AiInsightSuccess/New-Product-Sales-Forecasting-Conjoint-Analysis" target="_blank" rel="noopener">Get the notebook version on GitHub</a>.
+      The design and the analysis run in your browser.
+      <a id="privacy-link" class="hidden" target="_blank" rel="noopener">Privacy Policy</a>
+    </p>
+  </main>
+
+  <div id="tooltip" class="hidden" role="tooltip"></div>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/cbc-engine.js"></script>
+  <script src="assets/cbc-store.js"></script>
+  <script src="assets/cbc-survey.js"></script>
+  <script src="assets/sample-forecast.js"></script>
+  <script>window.CBC_APP = {};</script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

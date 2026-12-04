@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="orange">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Questionnaire | AI Insights for Success</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <main class="wrap" id="survey" aria-live="polite">
+    <div class="card card-pad"><span class="spinner"></span>Loading the questionnaire&hellip;</div>
+  </main>
+  <script src="assets/config.js"></script>
+  <script src="assets/cbc-store.js"></script>
+  <script src="assets/cbc-survey.js"></script>
+  <script src="assets/sample-forecast.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var h = CBCSurvey.h;
+      var container = document.getElementById("survey");
+      var id = new URLSearchParams(location.search).get("e") || "";
+      var doneKey = "cbc.done." + id;
+
+      function message(title, body) {
+        container.textContent = "";
+        container.appendChild(h("div", { class: "card card-pad stack" }, [h("h1", { text: title }), h("p", { class: "muted", text: body })]));
+      }
+
+      function alreadyDone() {
+        try { return localStorage.getItem(doneKey) === "1"; } catch (e) { return false; }
+      }
+
+      // This app's pages are orange already; nothing to switch per experiment.
+      function applyTheme() {}
+
+      // Built-in examples: the questionnaire exactly as respondents see it; nothing is saved.
+      var examples = { "example": ["forecast", "index.html#example"] };
+      var sample = examples[id] && window.CBC_SAMPLES && window.CBC_SAMPLES[examples[id][0]];
+      if (sample) {
+        var holder = h("div");
+        applyTheme(sample.config);
+        container.textContent = "";
+        container.appendChild(h("div", { class: "example-strip", style: "margin-bottom:14px" }, [
+          h("span", null, [h("span", { class: "badge", text: "Example" }), " This is a sample questionnaire. Your answers are not saved."]),
+          h("a", { class: "btn small", href: examples[id][1], text: "See the example results" })
+        ]));
+        container.appendChild(holder);
+        CBCSurvey.mount(holder, sample.config, { preview: true, onComplete: function () { return null; } });
+        return;
+      }
+      if (!id) {
+        message("This link is incomplete", "Please ask the person who sent it for the full questionnaire link.");
+        return;
+      }
+      if (CBCStore.mode !== "local" && alreadyDone()) {
+        message("Thank you!", "You have already completed this questionnaire on this device.");
+        return;
+      }
+
+      CBCStore.getExperiment(id).then(function (experiment) {
+        if (!experiment) {
+          message(
+            "Questionnaire not found",
+            CBCStore.mode === "local"
+              ? "This app is running in demo mode, where a questionnaire only opens in the browser that created it."
+              : "This questionnaire may have been closed. Please check the link with the person who sent it."
+          );
+          return;
+        }
+        applyTheme(experiment.config);
+        document.title = (experiment.config.title || "Questionnaire") + " | " + (experiment.config.brand || "AI Insights for Success");
+        CBCSurvey.mount(container, experiment.config, {
+          onComplete: function (answers) {
+            return CBCStore.submitResponse(id, answers).then(function () {
+              try { localStorage.setItem(doneKey, "1"); } catch (e) { /* ignore */ }
+            });
+          }
+        });
+      }, function (error) {
+        message("The questionnaire could not be loaded", (error && error.message) || "Please try again in a moment.");
+      });
+    })();
+  </script>
+</body>
+</html>
