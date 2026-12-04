@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="orange">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,7 +14,7 @@
   <script src="assets/config.js"></script>
   <script src="assets/cbc-store.js"></script>
   <script src="assets/cbc-survey.js"></script>
-  <script src="assets/sample-forecast.js"></script>
+  <script src="assets/sample-example.js"></script>
   <script>
     (function () {
       "use strict";
@@ -32,11 +32,13 @@
         try { return localStorage.getItem(doneKey) === "1"; } catch (e) { return false; }
       }
 
-      // This app's pages are orange already; nothing to switch per experiment.
-      function applyTheme() {}
+      // Experiments can carry a colour theme.
+      function applyTheme(config) {
+        if (config && config.theme === "orange") document.documentElement.setAttribute("data-theme", "orange");
+      }
 
       // Built-in examples: the questionnaire exactly as respondents see it; nothing is saved.
-      var examples = { "example": ["forecast", "index.html#example"] };
+      var examples = { "example": ["npd", "index.html#example"] };
       var sample = examples[id] && window.CBC_SAMPLES && window.CBC_SAMPLES[examples[id][0]];
       if (sample) {
         var holder = h("div");

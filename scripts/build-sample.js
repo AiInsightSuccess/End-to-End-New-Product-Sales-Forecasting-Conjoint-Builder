@@ -1,5 +1,7 @@
-// Rebuilds the built-in live example (smartphone launch) from sample-data/:
-//   assets/sample-forecast.js
+// Rebuilds the built-in live example (healthcare membership plan):
+//   assets/sample-example.js
+// Features and design come from sample-data/; the example's responses come from
+// sample-data/example/Survey_response.csv (see scripts/make-example-data.js).
 // Run with:  node scripts/build-sample.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -9,28 +11,28 @@ const root = path.join(__dirname, "..");
 
 const SAMPLES = [
   {
-    key: "forecast",
-    file: "sample-forecast.js",
+    key: "npd",
+    file: "sample-example.js",
     folder: "sample-data",
-    name: "Example: smartphone launch",
-    note: "Synthetic data: 200 simulated respondents, not real people.",
-    teaser: "See a finished study first: a smartphone launch with 200 simulated respondents and three product scenarios.",
-    buttonLabel: "Use the sample smartphone example",
-    sourceName: "Sample: smartphone launch",
-    theme: "orange",
+    name: "Example: healthcare membership plan",
+    note: "Simulated data: 200 made-up respondents with realistic preferences, not real people.",
+    teaser: "See a finished study first: a healthcare membership plan with 200 simulated respondents.",
+    responses: "example/Survey_response.csv",
+    buttonLabel: "Use the sample healthcare example",
+    sourceName: "Sample: healthcare membership plan",
+    theme: "",
     intro:
-      "Please review the smartphone options below and select the one you would be most likely to choose. " +
+      "Please review the options below and select each preferred healthcare plan you would be most likely to choose. " +
       "You may also select “None of these”.",
+    // How each sample feature is worded for respondents: [label, text before, text after].
     display: {
-      "Brand": ["Brand", "", ""],
-      "Price_$": ["Price", "$", ""],
-      "Screen_Size_inch": ["Screen size", "", " inches"],
-      "Camera_Pixel_MP": ["Camera", "", " MP"],
-      "Storage_GB": ["Storage", "", " GB"],
-      "Folding": ["Folding", "", ""],
-      "Battery life_Up_to_Days": ["Battery life", "Up to ", " days"],
+      "Monthly_membership_fee_$": ["Monthly fee", "$", ""],
+      "Time_to_next_available_appointment_days": ["Next appointment", "", " days"],
+      "Out-of-pocket_cost_per_visit_$": ["Cost per visit", "$", ""],
+      "Care_coordination_&_follow-up": ["Care coordination & follow-up", "", ""],
+      "Visit_access_options": ["Access options", "", ""],
+      "Care_Provider_Facility": ["Facility", "", ""],
     },
-    scenarios: "Forecasting_Model_Spec.csv",
   },
 ];
 
@@ -69,7 +71,7 @@ for (const spec of SAMPLES) {
       features,
       design,
     },
-    responsesCsv: CBC.wideToCSV(CBC.parseResponses(read("Survey_response.csv"))),
+    responsesCsv: CBC.wideToCSV(CBC.parseResponses(read(spec.responses || "Survey_response.csv"))),
   };
   if (spec.scenarios) {
     sample.scenariosCsv = CBC.scenariosToCSV(features, CBC.parseScenarios(read(spec.scenarios), features));
