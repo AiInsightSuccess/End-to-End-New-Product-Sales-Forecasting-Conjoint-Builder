@@ -13,7 +13,7 @@
  * Full steps: SETUP.md
  */
 window.CBC_CONFIG = {
-  supabaseUrl: "https://korjcygbgawedazjddms.supabase.co/rest/v1/",
+  supabaseUrl: "https://korjcygbgawedazjddms.supabase.co",
   supabaseKey: "sb_publishable_odWkpIBTCxDPdRbdqxU-PQ_KFb4Qs78",
   // Linked from the privacy line under every questionnaire.
   privacyUrl: "https://www.aiinsightsuccess.com/privacy-policy",
